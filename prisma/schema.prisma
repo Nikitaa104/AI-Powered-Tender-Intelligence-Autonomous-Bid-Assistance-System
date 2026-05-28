@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model companies {
+  id                          String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  company_name                String                 @db.VarChar(255)
+  industry_type               String?                @db.VarChar(255)
+  registration_number         String?                @unique @db.VarChar(255)
+  turnover                    Decimal?               @db.Decimal(15, 2)
+  experience_years            Int?
+  certifications              String?
+  license_details             String?
+  past_projects               String?
+  company_size                String?                @db.VarChar(100)
+  state                       String?                @db.VarChar(100)
+  preferred_tender_categories String?
+  created_at                  DateTime?              @default(now()) @db.Timestamp(6)
+  eligibility_analysis        eligibility_analysis[]
+  recommendations             recommendations[]
+  users                       users[]
+
+  @@index([company_name], map: "idx_company_name")
+}
+
+model documents {
+  id             String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tender_id      String         @db.Uuid
+  document_type  document_type?
+  file_url       String
+  parsed_text    String?
+  version_number Int?           @default(1)
+  uploaded_at    DateTime?      @default(now()) @db.Timestamp(6)
+  tenders        tenders        @relation(fields: [tender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model eligibility_analysis {
+  id                   String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tender_id            String    @db.Uuid
+  company_id           String    @db.Uuid
+  eligibility_score    Decimal?  @db.Decimal(5, 2)
+  matched_criteria     String?
+  missing_requirements String?
+  compliance_score     Decimal?  @db.Decimal(5, 2)
+  ai_reasoning         String?
+  created_at           DateTime? @default(now()) @db.Timestamp(6)
+  companies            companies @relation(fields: [company_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenders              tenders   @relation(fields: [tender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model recommendations {
+  id                    String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tender_id             String                 @db.Uuid
+  company_id            String                 @db.Uuid
+  recommendation_status recommendation_status?
+  should_apply          Boolean?
+  win_probability       Decimal?               @db.Decimal(5, 2)
+  roi_estimation        Decimal?               @db.Decimal(15, 2)
+  risk_score            Decimal?               @db.Decimal(5, 2)
+  recommendation_reason String?
+  created_at            DateTime?              @default(now()) @db.Timestamp(6)
+  companies             companies              @relation(fields: [company_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenders               tenders                @relation(fields: [tender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([company_id], map: "idx_recommendation_company")
+}
+
+model tenders {
+  id                      String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tender_reference_number String                 @unique @db.VarChar(255)
+  title                   String
+  department_name         String?                @db.VarChar(255)
+  organization_name       String?                @db.VarChar(255)
+  source_portal           String?                @db.VarChar(255)
+  tender_category         String?                @db.VarChar(255)
+  location                String?                @db.VarChar(255)
+  published_date          DateTime?              @db.Date
+  submission_deadline     DateTime?              @db.Date
+  opening_date            DateTime?              @db.Date
+  estimated_budget        Decimal?               @db.Decimal(15, 2)
+  emd_amount              Decimal?               @db.Decimal(15, 2)
+  tender_fee              Decimal?               @db.Decimal(15, 2)
+  security_deposit        Decimal?               @db.Decimal(15, 2)
+  tender_status           tender_status?         @default(active)
+  tender_pdf_url          String?
+  corrigendum_files       String?
+  ai_summary              String?
+  eligibility_summary     String?
+  key_requirements        String?
+  hidden_risks            String?
+  scraped_at              DateTime?              @default(now()) @db.Timestamp(6)
+  last_updated            DateTime?              @default(now()) @db.Timestamp(6)
+  documents               documents[]
+  eligibility_analysis    eligibility_analysis[]
+  recommendations         recommendations[]
+
+  @@index([submission_deadline], map: "idx_tender_deadline")
+  @@index([tender_status], map: "idx_tender_status")
+}
+
+model users {
+  id            String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name          String     @db.VarChar(255)
+  email         String     @unique @db.VarChar(255)
+  password_hash String
+  role          user_role
+  company_id    String?    @db.Uuid
+  created_at    DateTime?  @default(now()) @db.Timestamp(6)
+  companies     companies? @relation(fields: [company_id], references: [id], onUpdate: NoAction)
+}
+
+enum document_type {
+  main_pdf
+  corrigendum
+  technical_spec
+  financial_doc
+}
+
+enum recommendation_status {
+  strong_apply
+  apply_with_caution
+  do_not_apply
+}
+
+enum tender_status {
+  active
+  expired
+  awarded
+}
+
+enum user_role {
+  admin
+  company
+  analyst
+}
